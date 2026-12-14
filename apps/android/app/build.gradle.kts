@@ -24,21 +24,33 @@ android {
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
   // and updating Android apps in AI Studio.
-  signingConfigs {
+signingConfigs {
     create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = "whN#w*^EmGbTD8uUYVkc"
-      keyAlias = "upload"
-      keyPassword = "whN#w*^EmGbTD8uUYVkc"
+        val keystorePath = System.getenv("KEYSTORE_PATH")
+        val storePass = System.getenv("KEYSTORE_PASSWORD")
+        val alias = System.getenv("KEY_ALIAS")
+        val keyPass = System.getenv("KEY_PASSWORD")
+
+        if (
+            !keystorePath.isNullOrBlank() &&
+            !storePass.isNullOrBlank() &&
+            !alias.isNullOrBlank() &&
+            !keyPass.isNullOrBlank()
+        ) {
+            storeFile = file(keystorePath)
+            storePassword = storePass
+            keyAlias = alias
+            keyPassword = keyPass
+        }
     }
+
     create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
-      storePassword = "android"
-      keyAlias = "androiddebugkey"
-      keyPassword = "android"
+        storeFile = file("${rootDir}/debug.keystore")
+        storePassword = "android"
+        keyAlias = "androiddebugkey"
+        keyPassword = "android"
     }
-  }
+}
 
   buildTypes {
     release {
