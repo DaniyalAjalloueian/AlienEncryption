@@ -1,0 +1,6 @@
+{
+  "name": "Alien Encryption",
+  "description": "Offline AES-256, RSA-2048, and post-quantum ECDH + ML-KEM-768 encryption with alien script glyphs, file/folder encryption, and QR key exchange.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
