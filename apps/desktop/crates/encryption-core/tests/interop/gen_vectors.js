@@ -1,0 +1,32 @@
+// node gen_vectors.js /path/to/index.html > ../fixtures/web_vectors.json
+const W = require('./web_reference.js');
+(async () => {
+  const te = new TextEncoder(), out = {};
+  const bytes = Uint8Array.from({ length: 300 }, (_, i) => (i * 37 + 11) & 255);
+  out.glyph = { bytes: W.b64(bytes), text: W.gEnc(bytes) };
+  const msg = 'Hello 👽 — مرحبا — héllo';
+  const pass = 'correct horse battery staple';
+  const hexKey = W.hex(W.rand(32));
+  const s = W.rand(16);
+  const aesPass = await W.seal(msg, await W.kdf(pass, s), s);
+  const aesHex = await W.seal(msg, W.unhex(hexKey));
+  out.aes = { msg, pass, hexKey, passB64: W.pack(aesPass, false), passGlyph: W.pack(aesPass, true), hexB64: W.pack(aesHex, false) };
+  const kp = await crypto.subtle.generateKey({ ...W.OA, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, true, ['encrypt', 'decrypt']);
+  const pubPem = W.pem(await crypto.subtle.exportKey('spki', kp.publicKey), 'PUBLIC KEY');
+  const privPem = W.pem(await crypto.subtle.exportKey('pkcs8', kp.privateKey), 'PRIVATE KEY');
+  const k = W.rand(32), wrapped = new Uint8Array(await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, kp.publicKey, k));
+  const raw = te.encode(JSON.stringify({ k: W.b64(wrapped), d: W.b64(await W.seal(msg, k)) }));
+  const fpHex = W.hex(new Uint8Array(await crypto.subtle.digest('SHA-256', await crypto.subtle.exportKey('spki', kp.publicKey))));
+  out.rsa = { msg, pubPem, privPem, cipherB64: W.pack(raw, false), fingerprint: fpHex.slice(0, 32).match(/.{4}/g).join(' ') };
+  const fileData = te.encode('file body '.repeat(5000));
+  const f = {};
+  f.passZip = W.b64(await W.alf2('notes ünï.txt', fileData, 'aes', pass, true));
+  f.passPlain = W.b64(await W.alf2('plain.bin', fileData, 'aes', pass, false));
+  f.hexPlain = W.b64(await W.alf2('hex.bin', fileData, 'aes', hexKey, false));
+  f.rsaZip = W.b64(await W.alf2('rsa.txt', fileData, 'rsa', kp.publicKey, true));
+  f.empty = W.b64(await W.alf2('empty', new Uint8Array(0), 'aes', pass, false));
+  f.alien = W.gEnc(await W.alf2('alien.txt', fileData.slice(0, 2000), 'aes', pass, true));
+  f.expectedLen = fileData.length; f.expectedLenAlien = 2000; f.pass = pass; f.hexKey = hexKey;
+  out.files = f;
+  console.log(JSON.stringify(out));
+})();

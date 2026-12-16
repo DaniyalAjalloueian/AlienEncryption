@@ -1,0 +1,23 @@
+[package]
+name = "alien-encryption-desktop"
+description = "AlienEncryption: native desktop app (Rust + GPUI)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "alien-encryption"
+path = "src/main.rs"
+
+[dependencies]
+gpui = "0.2"
+# All cryptography lives in the shared core crate; the UI never touches a cipher directly.
+encryption-core = { path = "../../crates/encryption-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "5"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+qrcode = { version = "0.14", default-features = false }
+rqrr = { version = "0.9", default-features = false }
+unicode-segmentation = "1"
+smallvec = "1"

@@ -1,0 +1,22 @@
+[package]
+name = "encryption-core"
+description = "Shared AlienEncryption cryptography: message/file formats, key exchange, vaults. No UI code."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aes-gcm = "0.10"
+pbkdf2 = "0.12"
+sha2 = "0.10"
+hkdf = "0.12"
+rsa = { version = "0.9", features = ["sha2"] }
+p256 = { version = "0.13", features = ["ecdh"] }
+ml-kem = "0.2"
+rand = "0.8"
+flate2 = "1.0"
+zip = { version = "2.2", default-features = false }
+base64 = "0.22"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

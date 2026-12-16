@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = ["crates/encryption-core", "apps/desktop"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+
+# Debug builds make PBKDF2 (600k rounds) and RSA key generation painfully slow.
+[profile.dev.package."*"]
+opt-level = 3
+
+# xattr 0.2.3 (pulled in by GPUI's tar dependency) fails to build on Linux with libc >= 0.2.191
+# because libc dropped the ENOATTR alias. The vendored copy only maps it to ENODATA there.
+[patch.crates-io]
+xattr = { path = "vendor/xattr" }
