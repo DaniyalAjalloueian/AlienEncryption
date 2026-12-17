@@ -134,7 +134,7 @@ impl AlienApp {
                     .rounded(px(12.))
                     .cursor_pointer()
                     .text_size(px(15.))
-                    .child(proto_label)
+                    .child(ui.txt(proto_label))
                     .child(div().text_color(p.mu).child("▾"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.select_open = if this.select_open == Some("kp") { None } else { Some("kp") };
@@ -173,8 +173,8 @@ impl AlienApp {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(ui.t("card1Title")))
-            .child(div().text_size(px(13.)).text_color(p.mu).child(ui.t("card1Hint")))
+            .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(ui.txt(ui.t("card1Title"))))
+            .child(div().text_size(px(13.)).text_color(p.mu).child(ui.txt(ui.t("card1Hint"))))
             .child(
                 ui.row()
                     .gap(px(6.))
@@ -200,8 +200,8 @@ impl AlienApp {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(ui.t("card2Title")))
-            .child(div().text_size(px(13.)).text_color(p.mu).child(ui.t("card2Hint")))
+            .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(ui.txt(ui.t("card2Title"))))
+            .child(div().text_size(px(13.)).text_color(p.mu).child(ui.txt(ui.t("card2Hint"))))
             .child(
                 ui.row()
                     .gap(px(6.))
@@ -235,7 +235,7 @@ impl AlienApp {
                 .flex()
                 .flex_col()
                 .gap(px(2.))
-                .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(ui.t("kresTitle")))
+                .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(ui.txt(ui.t("kresTitle"))))
                 .child(hint(ui, code))
                 .child(hint(ui, ui.t("kresHint")))
                 .child(
@@ -277,5 +277,5 @@ pub fn select_option(ui: &Ui, id: &'static str, label: gpui::SharedString, selec
         .cursor_pointer()
         .when(selected, |d| d.text_color(ac).font_weight(FontWeight::SEMIBOLD))
         .hover(move |s| s.bg(fd))
-        .child(label)
+        .child(ui.txt(label))
 }

@@ -1,6 +1,7 @@
 //! AlienEncryption desktop: native Rust + GPUI front end for the shared `encryption-core` crate.
 
 mod app;
+mod bidi;
 mod i18n;
 mod i18n_data;
 mod settings;
@@ -60,10 +61,17 @@ fn bind_keys(cx: &mut App) {
 
 /// Subset of Noto fonts covering all 256 alien glyphs, so they render identically everywhere.
 static ALIEN_GLYPHS: &[u8] = include_bytes!("../assets/fonts/AlienGlyphs.ttf");
+/// Arabic letters + presentation forms (Noto Sans Arabic subset). Used for text that the app shapes itself.
+static ARABIC_REGULAR: &[u8] = include_bytes!("../assets/fonts/AlienArabic-Regular.ttf");
+static ARABIC_BOLD: &[u8] = include_bytes!("../assets/fonts/AlienArabic-Bold.ttf");
 
 fn main() {
     Application::new().run(|cx: &mut App| {
-        if let Err(e) = cx.text_system().add_fonts(vec![std::borrow::Cow::Borrowed(ALIEN_GLYPHS)]) {
+        if let Err(e) = cx.text_system().add_fonts(vec![
+            std::borrow::Cow::Borrowed(ALIEN_GLYPHS),
+            std::borrow::Cow::Borrowed(ARABIC_REGULAR),
+            std::borrow::Cow::Borrowed(ARABIC_BOLD),
+        ]) {
             eprintln!("could not load the bundled glyph font: {e}");
         }
         bind_keys(cx);

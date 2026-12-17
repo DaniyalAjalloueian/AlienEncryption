@@ -490,7 +490,7 @@ impl AlienApp {
                         .border_color(p.ln)
                         .rounded(px(12.))
                         .child(div().text_size(px(22.)).child(if e.t == "rsa" { "🧾" } else { "🔑" }))
-                        .child(div().flex_1().min_w(px(140.)).child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(e.l.clone())).child(div().text_size(px(12.)).text_color(p.mu).child(ty)))
+                        .child(div().flex_1().min_w(px(140.)).child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(ui.txt(e.l.clone()))).child(div().text_size(px(12.)).text_color(p.mu).child(ui.txt(ty))))
                         .child(btn(ui, SharedId(format!("pv-eye-{i1}")), "👁️", BtnKind::Normal, true).on_click(cx.listener(move |this, _, _, cx| {
                             if !this.pv_reveal.remove(&i1) {
                                 this.pv_reveal.insert(i1.clone());
@@ -511,7 +511,7 @@ impl AlienApp {
                                     .rounded(px(10.))
                                     .text_size(px(13.))
                                     .font(crate::theme::mono_font())
-                                    .child(format!("{}{}", e.v, if e.n.is_empty() { String::new() } else { format!("\n\n{}", e.n) })),
+                                    .child(ui.txt(format!("{}{}", e.v, if e.n.is_empty() { String::new() } else { format!("\n\n{}", e.n) }))),
                             )
                         });
                     pv_list = pv_list.child(row);

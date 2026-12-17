@@ -4,8 +4,66 @@
 use crate::i18n::{self, Lang};
 use crate::theme::Palette;
 use gpui::{
-    div, prelude::*, px, transparent_black, ElementId, FontWeight, Hsla, Pixels, SharedString, Stateful, Div, AnyElement,
+    div, prelude::*, px, relative, transparent_black, AnyElement, Animation, AnimationElement, AnimationExt, Div, ElementId, FontWeight,
+    Hsla, Pixels, Rgba, SharedString, Stateful,
 };
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::Duration;
+
+/// Fade + slide-up entrance. The animation replays whenever `id` changes or the element re-appears.
+pub fn appear<E: IntoElement + Styled + 'static>(el: E, id: impl Into<ElementId>, ms: u64, dy: f32) -> AnimationElement<E> {
+    el.with_animation(
+        id,
+        Animation::new(Duration::from_millis(ms)).with_easing(gpui::ease_out_quint()),
+        move |el, t| el.opacity(t).mt(px(dy * (1.0 - t))),
+    )
+}
+
+fn lerp_color(a: Hsla, b: Hsla, t: f32) -> Hsla {
+    let (a, b) = (Rgba::from(a), Rgba::from(b));
+    Rgba { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, a: a.a + (b.a - a.a) * t }.into()
+}
+
+static TOGGLES: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
+
+fn toggle_epoch(key: &str) -> u64 {
+    TOGGLES.lock().ok().and_then(|g| g.as_ref().and_then(|m| m.get(key).copied())).unwrap_or(0)
+}
+
+fn bump_toggle(key: &str) {
+    if let Ok(mut g) = TOGGLES.lock() {
+        *g.get_or_insert_with(HashMap::new).entry(key.to_string()).or_insert(0) += 1;
+    }
+}
+
+/// Indeterminate progress bar shown at the top of the main card while a job runs.
+pub fn progress_bar(ui: &Ui) -> impl IntoElement {
+    let p = ui.p;
+    div().relative().w_full().h(px(3.)).rounded(px(2.)).overflow_hidden().bg(p.ln).child(
+        div().absolute().top_0().bottom_0().w(relative(0.3)).rounded(px(2.)).bg(p.ac).with_animation(
+            "progress-bar",
+            Animation::new(Duration::from_millis(1100)).repeat().with_easing(gpui::ease_in_out),
+            |el, t| el.left(relative(-0.3 + 1.3 * t)),
+        ),
+    )
+}
+
+/// Small rotating-dots style spinner: three dots pulsing in sequence.
+pub fn spinner(ui: &Ui, id: &'static str) -> impl IntoElement {
+    let p = ui.p;
+    let dot = |i: usize| {
+        div().w(px(7.)).h(px(7.)).rounded_full().bg(p.ac).with_animation(
+            ElementId::from((id, i)),
+            Animation::new(Duration::from_millis(900)).repeat(),
+            move |el, t| {
+                let phase = (t + 1.0 - i as f32 * 0.18) % 1.0;
+                el.opacity(0.25 + 0.75 * (1.0 - (phase * 2.0 - 1.0).abs()))
+            },
+        )
+    };
+    div().flex().flex_row().gap(px(4.)).items_center().child(dot(0)).child(dot(1)).child(dot(2))
+}
 
 /// Per-frame rendering context.
 #[derive(Clone, Copy)]
@@ -33,6 +91,16 @@ impl Ui {
     /// `true` at or above the given viewport width (CSS `min-width` media queries).
     pub fn wide(&self, w: f32) -> bool {
         self.vw >= px(w)
+    }
+    /// Text as an element. On backends without bidi support, Persian/Arabic text is shaped and
+    /// reordered by the app (see `crate::bidi`); everywhere else it is a plain string.
+    pub fn txt(&self, s: impl Into<SharedString>) -> AnyElement {
+        let s: SharedString = s.into();
+        if crate::bidi::active() && crate::bidi::has_rtl(&s) {
+            crate::ui::bidi_text::BidiText::new(s).into_any_element()
+        } else {
+            s.into_any_element()
+        }
     }
     /// A flex row that mirrors in right-to-left languages.
     pub fn row(&self) -> Div {
@@ -80,7 +148,8 @@ pub fn btn(ui: &Ui, id: impl Into<ElementId>, label: impl Into<SharedString>, ki
         .text_size(px(fs))
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
-        .child(label.into());
+        .active(|s| s.opacity(0.78))
+        .child(ui.txt(label));
     if kind != BtnKind::Text {
         let ac = p.ac;
         d = d.hover(move |s| s.border_color(ac));
@@ -92,15 +161,15 @@ pub fn btn(ui: &Ui, id: impl Into<ElementId>, label: impl Into<SharedString>, ki
 }
 
 pub fn lb(ui: &Ui, text: impl Into<SharedString>) -> Div {
-    div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(ui.p.tx).child(text.into())
+    div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(ui.p.tx).child(ui.txt(text))
 }
 
 pub fn hint(ui: &Ui, text: impl Into<SharedString>) -> Div {
-    ui.align(div().w_full().mt(px(8.)).text_size(px(13.)).text_color(ui.p.mu).child(text.into()))
+    ui.align(div().w_full().mt(px(8.)).text_size(px(13.)).text_color(ui.p.mu).child(ui.txt(text)))
 }
 
 pub fn hint_warn(ui: &Ui, text: impl Into<SharedString>) -> Div {
-    ui.align(div().w_full().mt(px(8.)).text_size(px(13.)).text_color(ui.p.er).child(text.into()))
+    ui.align(div().w_full().mt(px(8.)).text_size(px(13.)).text_color(ui.p.er).child(ui.txt(text)))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -128,7 +197,7 @@ pub fn pill(ui: &Ui, text: impl Into<SharedString>, kind: PillKind) -> Div {
         .text_color(c)
         .text_size(px(12.))
         .font_weight(FontWeight::SEMIBOLD)
-        .child(text.into())
+        .child(ui.txt(text))
 }
 
 pub fn card(ui: &Ui) -> Div {
@@ -160,24 +229,44 @@ pub fn seg_tab(ui: &Ui, id: impl Into<ElementId>, label: impl Into<SharedString>
         d = d.bg(p.ac);
     }
     d = if stacked { d.flex_col().flex_1() } else { d.gap(px(8.)) };
-    d = d.child(label.into());
+    d = d.child(ui.txt(label));
     if let Some(s) = small {
         d = d.child(div().text_size(px(if stacked { 11. } else { 12. })).font_weight(FontWeight::MEDIUM).font(crate::theme::mono_font()).child(s.to_string()));
     }
     d
 }
 
-/// `.sw`: switch with a bold title and a description.
+/// `.sw`: switch with a bold title and a description. The knob and track animate when toggled.
 pub fn switch(ui: &Ui, id: impl Into<ElementId>, on: bool, title: impl Into<SharedString>, desc: impl Into<SharedString>) -> Stateful<Div> {
     let p = ui.p;
-    let knob = div().absolute().top(px(3.)).w(px(20.)).h(px(20.)).rounded_full().bg(gpui::white());
-    let knob = if on != ui.rtl { knob.right(px(3.)) } else { knob.left(px(3.)) };
-    let track = div().relative().flex_none().w(px(44.)).h(px(26.)).rounded(px(99.)).bg(if on { p.ac } else { p.tr }).child(knob);
+    let id: ElementId = id.into();
+    let key = id.to_string();
+    let epoch = toggle_epoch(&key);
+    let rtl = ui.rtl;
+    // `t` = how far the switch has travelled towards its current state (1 = settled).
+    let build = move |t: f32| {
+        let frac_on = if on { t } else { 1.0 - t };
+        let pos = if rtl { 1.0 - frac_on } else { frac_on };
+        let knob = div().absolute().top(px(3.)).left(px(3. + 18. * pos)).w(px(20.)).h(px(20.)).rounded_full().bg(gpui::white());
+        div().relative().flex_none().w(px(44.)).h(px(26.)).rounded(px(99.)).bg(lerp_color(p.tr, p.ac, frac_on)).child(knob)
+    };
+    let track = if epoch == 0 {
+        build(1.0).into_any_element()
+    } else {
+        build(1.0)
+            .with_animation(
+                ElementId::from((SharedString::from(key.clone()), epoch as usize)),
+                Animation::new(Duration::from_millis(170)).with_easing(gpui::ease_in_out),
+                move |_, t| build(t),
+            )
+            .into_any_element()
+    };
     ui.row()
-        .id(id.into())
+        .id(id)
         .gap(px(10.))
         .items_center()
         .cursor_pointer()
+        .on_click(move |_, _, _| bump_toggle(&key))
         .child(track)
         .child(
             div()
@@ -186,8 +275,8 @@ pub fn switch(ui: &Ui, id: impl Into<ElementId>, on: bool, title: impl Into<Shar
                 .text_size(px(13.))
                 .text_color(p.mu)
                 .line_height(px(17.))
-                .child(div().text_size(px(14.)).text_color(p.tx).font_weight(FontWeight::SEMIBOLD).child(title.into()))
-                .child(desc.into()),
+                .child(div().text_size(px(14.)).text_color(p.tx).font_weight(FontWeight::SEMIBOLD).child(ui.txt(title)))
+                .child(ui.txt(desc)),
         )
 }
 
@@ -212,8 +301,8 @@ pub fn dropzone(ui: &Ui, id: impl Into<ElementId>, title: impl Into<SharedString
         .text_size(px(14.))
         .text_color(p.mu)
         .hover(move |s| s.border_color(ac))
-        .child(div().text_size(px(15.)).text_color(p.tx).font_weight(FontWeight::SEMIBOLD).child(title.into()))
-        .child(sub.into())
+        .child(div().text_size(px(15.)).text_color(p.tx).font_weight(FontWeight::SEMIBOLD).child(ui.txt(title)))
+        .child(ui.txt(sub))
 }
 
 /// Centered modal with a dimmed backdrop (`dialog::backdrop`).
@@ -221,6 +310,7 @@ pub fn modal(ui: &Ui, width: f32, content: impl IntoElement, bottom_sheet: bool)
     let p = ui.p;
     let panel = div()
         .id("modal-panel")
+        .active(|s| s)
         .occlude()
         .flex()
         .flex_col()
@@ -238,7 +328,15 @@ pub fn modal(ui: &Ui, width: f32, content: impl IntoElement, bottom_sheet: bool)
     let panel = if bottom_sheet { panel.rounded_t(px(20.)) } else { panel.rounded(px(16.)) };
     let mut backdrop = div().absolute().inset_0().occlude().bg(gpui::rgba(0x0000008c)).flex().justify_center().px(px(8.));
     backdrop = if bottom_sheet { backdrop.items_end() } else { backdrop.items_center() };
-    backdrop.child(panel).into_any_element()
+    let panel = panel.with_animation(
+        "modal-panel-in",
+        Animation::new(Duration::from_millis(240)).with_easing(gpui::ease_out_quint()),
+        move |el, t| el.opacity(t).mt(px(if bottom_sheet { 60.0 } else { 18.0 } * (1.0 - t))),
+    );
+    backdrop
+        .child(panel)
+        .with_animation("modal-backdrop-in", Animation::new(Duration::from_millis(180)).with_easing(gpui::ease_out_quint()), |el, t| el.opacity(t))
+        .into_any_element()
 }
 
 /// Renders text containing `<b>..</b>` spans (used by the file-format hint).

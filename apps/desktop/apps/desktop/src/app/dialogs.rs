@@ -249,7 +249,7 @@ impl AlienApp {
     pub fn render_dialog(&mut self, ui: &Ui, cx: &mut Context<Self>) -> Option<AnyElement> {
         let p = ui.p;
         let dialog = self.dialog.as_ref()?;
-        let bold = |t: gpui::SharedString| div().font_weight(FontWeight::BOLD).child(t);
+        let bold = |t: gpui::SharedString| div().font_weight(FontWeight::BOLD).child(ui.txt(t));
         Some(match dialog {
             Dialog::Confirm { title, body, ok, action } => {
                 let action = action.clone();
@@ -421,13 +421,20 @@ impl AlienApp {
                         .flex_col()
                         .gap(px(6.))
                         .mt(px(8.))
-                        .child(btn(ui, "qk-gr", ui.t("genRsaBtn"), BtnKind::Primary, true).on_click(cx.listener(|this, _, _, cx| this.gen_rsa(cx))))
+                        .child(
+                            ui.row()
+                                .items_center()
+                                .gap(px(10.))
+                                .child(btn(ui, "qk-gr", ui.t("genRsaBtn"), BtnKind::Primary, true).on_click(cx.listener(|this, _, _, cx| this.gen_rsa(cx))))
+                                .children(self.busy.then(|| spinner(ui, "qk-spin")))
+                                .children(self.busy.then(|| div().text_size(px(13.)).text_color(p.mu).child(self.status.as_ref().map(|s| s.0.clone()).unwrap_or_default()))),
+                        )
                         .child(lb(ui, ui.t("publicKeyLabel")))
                         .child(self.kdp.clone())
-                        .child(btn(ui, "qk-pp", ui.t("paste"), BtnKind::Normal, true).on_click(cx.listener(|this, _, _, cx| this.paste_into(F::Kdp, cx))))
+                        .child(div().flex().child(btn(ui, "qk-pp", ui.t("paste"), BtnKind::Normal, true).on_click(cx.listener(|this, _, _, cx| this.paste_into(F::Kdp, cx)))))
                         .child(div().mt(px(6.)).child(lb(ui, ui.t("privateKeyLabel"))))
                         .child(self.kdq.clone())
-                        .child(btn(ui, "qk-pq", ui.t("paste"), BtnKind::Normal, true).on_click(cx.listener(|this, _, _, cx| this.paste_into(F::Kdq, cx))))
+                        .child(div().flex().child(btn(ui, "qk-pq", ui.t("paste"), BtnKind::Normal, true).on_click(cx.listener(|this, _, _, cx| this.paste_into(F::Kdq, cx)))))
                 };
                 let mut vault_row = ui.row().gap(px(6.)).flex_wrap().mt(px(6.));
                 match &self.pv {
@@ -499,7 +506,7 @@ impl AlienApp {
                             .rounded(px(12.))
                             .cursor_pointer()
                             .text_size(px(15.))
-                            .child(label)
+                            .child(ui.txt(label))
                             .child(div().text_color(p.mu).child("▾"))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.select_open = if this.select_open == Some("et") { None } else { Some("et") };
@@ -558,7 +565,7 @@ impl AlienApp {
                         .gap(px(8.))
                         .py(px(24.))
                         .child(div().text_size(px(48.)).child(if *video { "🎞️" } else { "🖼️" }))
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child(name.clone()))
+                        .child(div().font_weight(FontWeight::SEMIBOLD).child(ui.txt(name.clone())))
                         .child(hint(ui, if ui.lang.is_rtl() { "پخش ویدیو در نسخه دسکتاپ نیست؛ آن را در پوشه دانلود ذخیره کنید." } else { "Video preview isn't built into the desktop app. Save it to Downloads to play it." }))
                         .into_any_element(),
                 };

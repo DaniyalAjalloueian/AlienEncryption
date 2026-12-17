@@ -253,8 +253,8 @@ impl AlienApp {
                     .gap(px(12.))
                     .text_size(px(13.))
                     .text_color(p.mu)
-                    .child(format!("{chars}{}", ui.t("charSuffix")))
-                    .child(ui.t("ctrlEnterHint")),
+                    .child(ui.txt(format!("{chars}{}", ui.t("charSuffix"))))
+                    .child(ui.txt(ui.t("ctrlEnterHint"))),
             );
 
         let po = div()
@@ -287,13 +287,13 @@ impl AlienApp {
                     .min_h(px(20.))
                     .text_size(px(13.))
                     .text_color(p.mu)
-                    .child(out_chars)
+                    .child(ui.txt(out_chars))
                     .child(match status {
                         Some((m, k)) => div().text_color(match k {
                             StatusKind::Err => p.er,
                             StatusKind::Ok => p.ok,
                             StatusKind::Normal => p.mu,
-                        }).child(m),
+                        }).child(ui.txt(m)),
                         None => div(),
                     }),
             );

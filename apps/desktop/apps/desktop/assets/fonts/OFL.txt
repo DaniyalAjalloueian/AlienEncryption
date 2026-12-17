@@ -1,4 +1,4 @@
-AlienGlyphs.ttf is a subset (256 code points) merged from Google's Noto fonts (Noto Sans Yi, Vai,
+AlienArabic-Regular/Bold.ttf are subsets of Noto Sans Arabic (Arabic letters and presentation forms). AlienGlyphs.ttf is a subset (256 code points) merged from Google's Noto fonts (Noto Sans Yi, Vai,
 Javanese, Cham, Tai Viet, Meetei Mayek, CJK and others) plus 10 hollow-diamond glyphs drawn for code
 points that Unicode has not assigned. Noto fonts: Copyright 2022 The Noto Project Authors
 (https://github.com/notofonts), licensed under the SIL Open Font License 1.1.

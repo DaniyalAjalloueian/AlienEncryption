@@ -1,6 +1,6 @@
 //! Keys tab: passphrase / random key, RSA-2048 key pair (generate, import, save, fingerprint).
 
-use super::{AlienApp, StatusKind, F};
+use super::{AlienApp, Dialog, StatusKind, F};
 use crate::settings::{Mode, View};
 use crate::ui::widgets::*;
 use encryption_core::kdf::is_hex_key;
@@ -197,6 +197,11 @@ impl AlienApp {
                     this.pub_bad = false;
                     this.priv_bad = false;
                     this.refresh_fingerprint();
+                    // Quick-key dialog open: show the new pair in its own boxes too.
+                    if matches!(this.dialog, Some(Dialog::QuickKey { .. })) {
+                        this.set_field(F::Kdp, &pu, cx);
+                        this.set_field(F::Kdq, &pr, cx);
+                    }
                     this.set_status(this.t("statusGenRsaDone"), StatusKind::Ok);
                 }
             }
@@ -360,7 +365,7 @@ impl AlienApp {
             .font_weight(gpui::FontWeight::SEMIBOLD)
             .child(pill(ui, "🔑", if ok { PillKind::On } else { PillKind::Normal }))
             .child(div().child(text))
-            .child(div().ml_auto().text_color(p.ac).text_size(px(13.)).child(ui.t("qkEdit")))
+            .child(div().ml_auto().text_color(p.ac).text_size(px(13.)).child(ui.txt(ui.t("qkEdit"))))
             .on_click(cx.listener(|this, _, window, cx| this.open_quick_key(window, cx)))
     }
 }

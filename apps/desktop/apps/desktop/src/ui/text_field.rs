@@ -2,6 +2,7 @@
 //! selection, clipboard, IME and scrolling. GPUI ships no text input, so this is the app's own.
 
 use crate::theme::Palette;
+use crate::ui::bidi_text::{self, RtlLayout, Style4};
 use gpui::{
     actions, div, fill, point, prelude::*, px, relative, size, App, AvailableSpace, Bounds, ClipboardItem,
     Context, CursorStyle, ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle,
@@ -89,6 +90,8 @@ pub struct Shaped {
     ys: Vec<Pixels>,
     line_height: Pixels,
     pub height: Pixels,
+    /// Set when the app shapes/reorders right-to-left text itself (see `crate::bidi`).
+    rtl: Option<RtlLayout>,
 }
 
 impl Shaped {
@@ -103,6 +106,9 @@ impl Shaped {
 
     /// Position of a display-text offset relative to the text origin.
     fn pos(&self, offset: usize) -> Point<Pixels> {
+        if let Some(r) = &self.rtl {
+            return r.pos(offset);
+        }
         if self.lines.is_empty() {
             return point(px(0.), px(0.));
         }
@@ -114,6 +120,9 @@ impl Shaped {
 
     /// Display-text offset closest to a point relative to the text origin.
     fn index(&self, p: Point<Pixels>) -> usize {
+        if let Some(r) = &self.rtl {
+            return r.index(p);
+        }
         if self.lines.is_empty() {
             return 0;
         }
@@ -137,6 +146,9 @@ impl Shaped {
 
     /// Highlight rectangles (relative to the text origin) for a display range.
     fn selection_rects(&self, range: Range<usize>, width: Pixels) -> Vec<(Point<Pixels>, Pixels)> {
+        if let Some(r) = &self.rtl {
+            return r.selection_rects(range);
+        }
         let mut out = Vec::new();
         for (i, l) in self.lines.iter().enumerate() {
             let (ls, le) = (self.starts[i], self.starts[i] + l.len());
@@ -408,10 +420,14 @@ impl TextField {
         }
         self.move_to(self.next_boundary(self.cursor()), select, cx)
     }
-    fn on_left(&mut self, _: &MoveLeft, _: &mut Window, cx: &mut Context<Self>) { self.left(false, cx) }
-    fn on_right(&mut self, _: &MoveRight, _: &mut Window, cx: &mut Context<Self>) { self.right(false, cx) }
-    fn on_sleft(&mut self, _: &SelectLeft, _: &mut Window, cx: &mut Context<Self>) { self.left(true, cx) }
-    fn on_sright(&mut self, _: &SelectRight, _: &mut Window, cx: &mut Context<Self>) { self.right(true, cx) }
+    /// In a right-to-left line the Left arrow moves forward in the text.
+    fn cursor_rtl(&self) -> bool {
+        self.shaped.borrow().as_ref().and_then(|s| s.rtl.as_ref().map(|r| r.line_is_rtl(self.cursor()))).unwrap_or(false)
+    }
+    fn on_left(&mut self, _: &MoveLeft, _: &mut Window, cx: &mut Context<Self>) { if self.cursor_rtl() { self.right(false, cx) } else { self.left(false, cx) } }
+    fn on_right(&mut self, _: &MoveRight, _: &mut Window, cx: &mut Context<Self>) { if self.cursor_rtl() { self.left(false, cx) } else { self.right(false, cx) } }
+    fn on_sleft(&mut self, _: &SelectLeft, _: &mut Window, cx: &mut Context<Self>) { if self.cursor_rtl() { self.right(true, cx) } else { self.left(true, cx) } }
+    fn on_sright(&mut self, _: &SelectRight, _: &mut Window, cx: &mut Context<Self>) { if self.cursor_rtl() { self.left(true, cx) } else { self.right(true, cx) } }
     fn on_up(&mut self, _: &MoveUp, _: &mut Window, cx: &mut Context<Self>) {
         if self.opts.multiline { self.move_vertical(-1, false, cx) } else { self.move_to(0, false, cx) }
     }
@@ -424,10 +440,10 @@ impl TextField {
     fn on_sdown(&mut self, _: &SelectDown, _: &mut Window, cx: &mut Context<Self>) {
         if self.opts.multiline { self.move_vertical(1, true, cx) } else { self.move_to(self.content.len(), true, cx) }
     }
-    fn on_wleft(&mut self, _: &WordLeft, _: &mut Window, cx: &mut Context<Self>) { self.move_to(self.prev_word(self.cursor()), false, cx) }
-    fn on_wright(&mut self, _: &WordRight, _: &mut Window, cx: &mut Context<Self>) { self.move_to(self.next_word(self.cursor()), false, cx) }
-    fn on_swleft(&mut self, _: &SelectWordLeft, _: &mut Window, cx: &mut Context<Self>) { self.move_to(self.prev_word(self.cursor()), true, cx) }
-    fn on_swright(&mut self, _: &SelectWordRight, _: &mut Window, cx: &mut Context<Self>) { self.move_to(self.next_word(self.cursor()), true, cx) }
+    fn on_wleft(&mut self, _: &WordLeft, _: &mut Window, cx: &mut Context<Self>) { let o = if self.cursor_rtl() { self.next_word(self.cursor()) } else { self.prev_word(self.cursor()) }; self.move_to(o, false, cx) }
+    fn on_wright(&mut self, _: &WordRight, _: &mut Window, cx: &mut Context<Self>) { let o = if self.cursor_rtl() { self.prev_word(self.cursor()) } else { self.next_word(self.cursor()) }; self.move_to(o, false, cx) }
+    fn on_swleft(&mut self, _: &SelectWordLeft, _: &mut Window, cx: &mut Context<Self>) { let o = if self.cursor_rtl() { self.next_word(self.cursor()) } else { self.prev_word(self.cursor()) }; self.move_to(o, true, cx) }
+    fn on_swright(&mut self, _: &SelectWordRight, _: &mut Window, cx: &mut Context<Self>) { let o = if self.cursor_rtl() { self.prev_word(self.cursor()) } else { self.next_word(self.cursor()) }; self.move_to(o, true, cx) }
     fn on_home(&mut self, _: &Home, _: &mut Window, cx: &mut Context<Self>) { self.move_to(self.line_start(self.cursor()), false, cx) }
     fn on_end(&mut self, _: &End, _: &mut Window, cx: &mut Context<Self>) { self.move_to(self.line_end(self.cursor()), false, cx) }
     fn on_shome(&mut self, _: &SelectHome, _: &mut Window, cx: &mut Context<Self>) { self.move_to(self.line_start(self.cursor()), true, cx) }
@@ -647,6 +663,8 @@ impl gpui::Element for FieldElement {
             }
         };
         let (font_size, lh, multiline) = (f.opts.font_size, f.opts.line_height, f.opts.multiline);
+        let rtl_mode = crate::bidi::active() && !masked && crate::bidi::has_rtl(&text);
+        let st4 = Style4 { font: f.opts.font.clone(), size: font_size, lh, color };
         let cell = f.shaped.clone();
         let cell2 = cell.clone();
         let mut style = Style::default();
@@ -657,6 +675,12 @@ impl gpui::Element for FieldElement {
                 _ => px(320.),
             });
             let wrap = if multiline { Some(width) } else { None };
+            if rtl_mode {
+                let layout = bidi_text::build(&text, &st4, wrap, width, window);
+                let height = layout.height;
+                *cell2.borrow_mut() = Some(Shaped { lines: SmallVec::new(), starts: vec![], ys: vec![], line_height: lh, height, rtl: Some(layout) });
+                return size(width, height);
+            }
             let lines = window.text_system().shape_text(text.clone(), font_size, &runs, wrap, None).unwrap_or_default();
             let (mut starts, mut ys, mut y, mut start) = (Vec::new(), Vec::new(), px(0.), 0usize);
             for l in &lines {
@@ -666,7 +690,7 @@ impl gpui::Element for FieldElement {
                 start += l.len() + 1;
             }
             let height = if lines.is_empty() { lh } else { y };
-            *cell2.borrow_mut() = Some(Shaped { lines, starts, ys, line_height: lh, height });
+            *cell2.borrow_mut() = Some(Shaped { lines, starts, ys, line_height: lh, height, rtl: None });
             size(width, height)
         });
         (id, cell)
@@ -718,10 +742,14 @@ impl gpui::Element for FieldElement {
                     window.paint_quad(fill(Bounds::new(point(origin.x + p.x, origin.y + p.y), size(w, lh)), sel_color));
                 }
             }
-            let align = if pre.is_placeholder && rtl { TextAlign::Right } else { TextAlign::Left };
-            for (i, l) in sh.lines.iter().enumerate() {
-                let o = point(origin.x, origin.y + sh.ys[i]);
-                let _ = l.paint(o, lh, align, Some(bounds), window, cx);
+            if let Some(r) = &sh.rtl {
+                r.paint(origin, window, cx);
+            } else {
+                let align = if pre.is_placeholder && rtl { TextAlign::Right } else { TextAlign::Left };
+                for (i, l) in sh.lines.iter().enumerate() {
+                    let o = point(origin.x, origin.y + sh.ys[i]);
+                    let _ = l.paint(o, lh, align, Some(bounds), window, cx);
+                }
             }
             if focused && sel.is_empty() {
                 let p = sh.pos(cursor_disp);

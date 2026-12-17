@@ -21,3 +21,4 @@ qrcode = { version = "0.14", default-features = false }
 rqrr = { version = "0.9", default-features = false }
 unicode-segmentation = "1"
 smallvec = "1"
+unicode-bidi = "0.3"

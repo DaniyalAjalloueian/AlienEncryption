@@ -381,8 +381,8 @@ impl AlienApp {
                         .flex_1()
                         .min_w(px(140.))
                         .overflow_hidden()
-                        .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).truncate().child(shown))
-                        .child(div().text_size(px(12.)).text_color(if q.err { p.er } else { p.mu }).child(sub)),
+                        .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).truncate().child(ui.txt(shown)))
+                        .child(div().text_size(px(12.)).text_color(if q.err { p.er } else { p.mu }).child(ui.txt(sub))),
                 )
                 .children(q.res.as_ref().map(|_| {
                     btn(ui, ("fi-save", id), ui.t("save"), BtnKind::Normal, true).on_click(cx.listener(move |this, _, _, cx| this.save_result(id, cx)))
@@ -409,7 +409,7 @@ impl AlienApp {
                     .mt(px(22.))
                     .flex()
                     .flex_col()
-                    .child(ui.row().justify_between().items_center().flex_wrap().gap(px(8.)).child(lb(ui, ui.t("filesLabel"))).child(div().text_size(px(13.)).text_color(p.mu).child(ui.t("filesHint"))))
+                    .child(ui.row().justify_between().items_center().flex_wrap().gap(px(8.)).child(lb(ui, ui.t("filesLabel"))).child(div().text_size(px(13.)).text_color(p.mu).child(ui.txt(ui.t("filesHint")))))
                     .child(ui.row().justify_between().items_center().flex_wrap().gap(px(8.)).mt(px(6.)).child(lb(ui, ui.t("outputFormatLabel"))).child(fmt))
                     .child(zone)
                     .child(
@@ -456,9 +456,13 @@ impl AlienApp {
                             StatusKind::Ok => p.ok,
                             StatusKind::Normal => p.mu,
                         };
-                        div().mt(px(8.)).text_size(px(13.)).text_color(c).child(m)
+                        div().mt(px(8.)).text_size(px(13.)).text_color(c).child(ui.txt(m))
                     }))
-                    .child(ui.align(div().mt(px(8.)).text_size(px(13.)).text_color(p.mu).child(rich_text(&ui.t("fzHint"))))),
+                    .child(ui.align(div().w_full().mt(px(8.)).text_size(px(13.)).text_color(p.mu).child(if crate::bidi::active() && ui.rtl {
+                        ui.txt(ui.t("fzHint").replace("<b>", "").replace("</b>", "")).into_any_element()
+                    } else {
+                        rich_text(&ui.t("fzHint")).into_any_element()
+                    }))),
             )
             .into_any_element()
     }

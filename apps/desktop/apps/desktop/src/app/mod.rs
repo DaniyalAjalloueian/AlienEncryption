@@ -100,7 +100,7 @@ pub struct AlienApp {
     pub out_kind: OutKind,
     pub status: Option<(String, StatusKind)>,
     pub toast: Option<(String, bool)>,
-    toast_gen: u64,
+    pub toast_gen: u64,
     anim_gen: u64,
     pub busy: bool,
     pub copy_after: bool,
@@ -139,6 +139,8 @@ pub struct AlienApp {
 
     pub last_activity: Instant,
     pub focus_req: Option<F>,
+    /// Bumped on every tab change so the entrance animation replays.
+    pub nav_gen: usize,
     pub focus: FocusHandle,
 }
 
@@ -201,7 +203,9 @@ impl AlienApp {
         let pw2 = mk(cx, F::Pw2, pass.clone());
         let kdi = mk(cx, F::Kdi, pass);
         let kdp = mk(cx, F::Kdp, small_area(80., mono.clone()));
-        let kdq = mk(cx, F::Kdq, small_area(80., mono.clone()));
+        let mut kdq_opts = small_area(80., mono.clone());
+        kdq_opts.mask = Mask::UntilFocus;
+        let kdq = mk(cx, F::Kdq, kdq_opts);
         let el = mk(cx, F::El, FieldOptions::single(mono));
         let ev = mk(cx, F::Ev, FieldOptions::multi(ui.clone(), px(90.)));
         let en = mk(cx, F::En, FieldOptions::multi(ui, px(60.)));
@@ -248,6 +252,7 @@ impl AlienApp {
             entry_type: "pass",
             last_activity: Instant::now(),
             focus_req: None,
+            nav_gen: 0,
             focus: cx.focus_handle(),
         };
         app.start_idle_watch(cx);
@@ -415,6 +420,9 @@ impl AlienApp {
     }
 
     pub fn nav(&mut self, v: View, cx: &mut Context<Self>) {
+        if self.view != v {
+            self.nav_gen += 1;
+        }
         self.view = v;
         self.settings.view = v;
         self.settings.save();

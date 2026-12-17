@@ -5,7 +5,7 @@ use super::AlienApp;
 use crate::settings::View;
 use crate::theme;
 use crate::ui::widgets::*;
-use gpui::{div, prelude::*, px, AnyElement, Context, ExternalPaths, FontWeight, Render, Window};
+use gpui::{div, prelude::*, px, AnimationExt, AnyElement, Context, ExternalPaths, FontWeight, Render, Window};
 
 const NAV: [(View, &str, &str); 5] = [
     (View::Msg, "💬", "nMsg"),
@@ -41,9 +41,9 @@ impl AlienApp {
                             .text_size(title_size)
                             .line_height(title_size * 1.1)
                             .text_color(p.tx)
-                            .child(ui.t("appTitle")),
+                            .child(ui.txt(ui.t("appTitle"))),
                     )
-                    .child(div().mt(px(4.)).text_size(px(14.)).text_color(p.mu).child(ui.t("tagline"))),
+                    .child(div().mt(px(4.)).text_size(px(14.)).text_color(p.mu).child(ui.txt(ui.t("tagline")))),
             )
             .child(
                 ui.row()
@@ -65,6 +65,18 @@ impl AlienApp {
         };
         for (view, icon, key) in NAV {
             let selected = self.view == view;
+            let pill = div().px(px(18.)).py(px(3.)).rounded(px(99.)).text_size(px(20.)).line_height(px(26.)).child(icon);
+            let pill = if selected {
+                pill.bg(p.ac)
+                    .with_animation(
+                        ("navpill", self.nav_gen),
+                        gpui::Animation::new(std::time::Duration::from_millis(240)).with_easing(gpui::ease_out_quint()),
+                        |el, t| el.opacity(0.3 + 0.7 * t),
+                    )
+                    .into_any_element()
+            } else {
+                pill.into_any_element()
+            };
             let item = div()
                 .id(("nav", view as usize))
                 .flex()
@@ -80,17 +92,8 @@ impl AlienApp {
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(if selected { p.tx } else { p.mu })
                 .when(!wide, |d| d.flex_1().min_w_0())
-                .child(
-                    div()
-                        .px(px(18.))
-                        .py(px(3.))
-                        .rounded(px(99.))
-                        .text_size(px(20.))
-                        .line_height(px(26.))
-                        .when(selected, |d| d.bg(p.ac))
-                        .child(icon),
-                )
-                .child(div().child(ui.t(key)))
+                .child(pill)
+                .child(div().child(ui.txt(ui.t(key))))
                 .on_click(cx.listener(move |this, _, _, cx| this.nav(view, cx)));
             nav = nav.child(item);
         }
@@ -108,7 +111,19 @@ impl AlienApp {
             View::Vault => self.render_vault(ui, cx),
             View::Kx => self.render_kx(ui, cx),
         };
-        div().w_full().bg(p.sf).border_1().border_color(p.ln).rounded(radius).p(pad).child(body).into_any_element()
+        let animated = appear(div().w_full().child(body), ("view", self.nav_gen), 260, 14.);
+        div()
+            .w_full()
+            .bg(p.sf)
+            .border_1()
+            .border_color(p.ln)
+            .rounded(radius)
+            .p(pad)
+            .flex()
+            .flex_col()
+            .when(self.busy, |d| d.child(div().mb(px(10.)).child(progress_bar(ui))))
+            .child(animated)
+            .into_any_element()
     }
 }
 
@@ -169,7 +184,7 @@ impl Render for AlienApp {
                 .flex()
                 .justify_center()
                 .px(px(16.))
-                .child(
+                .child(appear(
                     div()
                         .px(px(18.))
                         .py(px(10.))
@@ -179,8 +194,11 @@ impl Render for AlienApp {
                         .text_color(p.ai)
                         .text_size(px(14.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(text),
-                )
+                        .child(ui.txt(text)),
+                    ("toast", self.toast_gen as usize),
+                    220,
+                    14.,
+                ))
         });
         let dialog = self.render_dialog(&ui, cx);
 
