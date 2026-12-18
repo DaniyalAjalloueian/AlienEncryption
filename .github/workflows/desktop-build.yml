@@ -1,0 +1,88 @@
+
+name: Desktop Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+    paths:
+      - "apps/desktop/**"
+      - ".github/workflows/desktop-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-2022
+            binary: alien-encryption.exe
+          - name: macOS
+            os: macos-14
+            binary: alien-encryption
+          - name: Linux
+            os: ubuntu-24.04
+            binary: alien-encryption
+
+    runs-on: ${{ matrix.os }}
+
+    defaults:
+      run:
+        working-directory: apps/desktop
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux Dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libwayland-dev \
+            libxcb1-dev \
+            libxcb-xkb-dev \
+            libx11-xcb-dev \
+            libfontconfig-dev \
+            libfreetype-dev \
+            libasound2-dev \
+            libvulkan-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libssl-dev \
+            pkg-config
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop -> target
+
+      - name: Build Release
+        run: cargo build --locked --release -p alien-encryption-desktop
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlienEncryption-${{ matrix.name }}
+          path: apps/desktop/target/release/${{ matrix.binary }}
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: apps/desktop/target/release/${{ matrix.binary }}
+          generate_release_notes: true
