@@ -13,6 +13,7 @@ apps/desktop/              GPUI application
   src/ui/widgets.rs        buttons, tabs, switches, pills, cards, dialogs (mirror the CSS classes)
   src/app/                 state + one module per screen (message, files, keys, kx, vault, dialogs, layout)
   src/i18n*.rs             English/Persian tables generated from the page's LANGS/ADD objects
+  assets/icon/             empty: drop icon.ico / icon.icns / icon.png here (see its README)
   assets/fonts/            bundled glyph font (Noto subset, SIL OFL) so every alien glyph renders on every OS
 vendor/xattr/              1-line patch, see "Dependencies"
 ```
@@ -77,6 +78,12 @@ button press feedback, glyph scramble on encrypt.
   The one-time "old master key" migration of the web app is therefore not ported.
 * Texts that said "browser" were reworded for the desktop (`i18n.rs: desktop_override`).
 * The web's ZIP writer and the `zip` crate produce different but equally valid stored-ZIP bytes.
+
+## App icon
+
+`apps/desktop/assets/icon/` is intentionally empty. Put `icon.ico` there (16-256 px) and rebuild: `build.rs` embeds it
+as Windows resource #1, which GPUI uses for the window/taskbar icon as well as the .exe icon. `icon.icns` / `icon.png`
+are picked up by `cargo bundle` through `[package.metadata.bundle]`. No file, no problem: the build never fails over it.
 
 ## Dependencies
 

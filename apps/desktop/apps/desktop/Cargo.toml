@@ -9,6 +9,17 @@ license.workspace = true
 name = "alien-encryption"
 path = "src/main.rs"
 
+build = "build.rs"
+
+# Used by `cargo bundle` (macOS .app / Linux). Add the files listed in assets/icon/README.md.
+[package.metadata.bundle]
+name = "Alien Encryption"
+identifier = "app.alienencryption.desktop"
+icon = ["assets/icon/icon.icns", "assets/icon/icon.png"]
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
 [dependencies]
 gpui = "0.2"
 # All cryptography lives in the shared core crate; the UI never touches a cipher directly.

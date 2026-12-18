@@ -409,7 +409,12 @@ impl AlienApp {
                     .mt(px(22.))
                     .flex()
                     .flex_col()
-                    .child(ui.row().justify_between().items_center().flex_wrap().gap(px(8.)).child(lb(ui, ui.t("filesLabel"))).child(div().text_size(px(13.)).text_color(p.mu).child(ui.txt(ui.t("filesHint")))))
+                    .child(if ui.rtl || !ui.wide(521.) {
+                        // Stacked: avoids squeezing the hint next to the label.
+                        div().flex().flex_col().gap(px(2.)).child(lb(ui, ui.t("filesLabel"))).child(ui.align(div().text_size(px(13.)).text_color(p.mu).child(ui.txt(ui.t("filesHint")))))
+                    } else {
+                        ui.row().justify_between().items_center().gap(px(8.)).child(lb(ui, ui.t("filesLabel"))).child(div().text_size(px(13.)).text_color(p.mu).child(ui.t("filesHint")))
+                    })
                     .child(ui.row().justify_between().items_center().flex_wrap().gap(px(8.)).mt(px(6.)).child(lb(ui, ui.t("outputFormatLabel"))).child(fmt))
                     .child(zone)
                     .child(

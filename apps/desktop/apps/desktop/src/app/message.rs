@@ -315,7 +315,7 @@ impl AlienApp {
             .child(btn(ui, "clr", ui.t("clearBtn"), BtnKind::Normal, false).on_click(cx.listener(|this, _, _, cx| this.clear_msg(cx))))
             .child(
                 switch(ui, "sw-alien", self.settings.alien_script, ui.t("alienScriptTitle"), ui.t("alienScriptDesc"))
-                    .when(ui.wide(620.), |d| d.ml_auto())
+                    .when(ui.wide(620.), |d| ui.push_end(d))
                     .on_click(cx.listener(|this, _, _, cx| this.set_alien(!this.settings.alien_script, cx))),
             )
             .child(switch(ui, "sw-copy", self.copy_after, ui.t("copyAfterTitle"), ui.t("copyAfterDesc")).on_click(cx.listener(|this, _, _, cx| {

@@ -102,6 +102,19 @@ impl Ui {
             s.into_any_element()
         }
     }
+    /// Like [`Ui::txt`] but never wraps (buttons, tabs, pills, short labels).
+    pub fn txt_nw(&self, s: impl Into<SharedString>) -> AnyElement {
+        let s: SharedString = s.into();
+        if crate::bidi::active() && crate::bidi::has_rtl(&s) {
+            crate::ui::bidi_text::BidiText::new(s).nowrap().into_any_element()
+        } else {
+            s.into_any_element()
+        }
+    }
+    /// Pushes a flex-row child to the far end (right in LTR, left in RTL).
+    pub fn push_end<E: Styled>(&self, d: E) -> E {
+        if self.rtl { d.mr_auto() } else { d.ml_auto() }
+    }
     /// A flex row that mirrors in right-to-left languages.
     pub fn row(&self) -> Div {
         let d = div().flex();
@@ -149,7 +162,7 @@ pub fn btn(ui: &Ui, id: impl Into<ElementId>, label: impl Into<SharedString>, ki
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
         .active(|s| s.opacity(0.78))
-        .child(ui.txt(label));
+        .child(ui.txt_nw(label));
     if kind != BtnKind::Text {
         let ac = p.ac;
         d = d.hover(move |s| s.border_color(ac));
@@ -161,7 +174,7 @@ pub fn btn(ui: &Ui, id: impl Into<ElementId>, label: impl Into<SharedString>, ki
 }
 
 pub fn lb(ui: &Ui, text: impl Into<SharedString>) -> Div {
-    div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(ui.p.tx).child(ui.txt(text))
+    div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(ui.p.tx).child(ui.txt_nw(text))
 }
 
 pub fn hint(ui: &Ui, text: impl Into<SharedString>) -> Div {
@@ -197,7 +210,7 @@ pub fn pill(ui: &Ui, text: impl Into<SharedString>, kind: PillKind) -> Div {
         .text_color(c)
         .text_size(px(12.))
         .font_weight(FontWeight::SEMIBOLD)
-        .child(ui.txt(text))
+        .child(ui.txt_nw(text))
 }
 
 pub fn card(ui: &Ui) -> Div {
@@ -229,7 +242,7 @@ pub fn seg_tab(ui: &Ui, id: impl Into<ElementId>, label: impl Into<SharedString>
         d = d.bg(p.ac);
     }
     d = if stacked { d.flex_col().flex_1() } else { d.gap(px(8.)) };
-    d = d.child(ui.txt(label));
+    d = d.child(ui.txt_nw(label));
     if let Some(s) = small {
         d = d.child(div().text_size(px(if stacked { 11. } else { 12. })).font_weight(FontWeight::MEDIUM).font(crate::theme::mono_font()).child(s.to_string()));
     }
@@ -275,7 +288,7 @@ pub fn switch(ui: &Ui, id: impl Into<ElementId>, on: bool, title: impl Into<Shar
                 .text_size(px(13.))
                 .text_color(p.mu)
                 .line_height(px(17.))
-                .child(div().text_size(px(14.)).text_color(p.tx).font_weight(FontWeight::SEMIBOLD).child(ui.txt(title)))
+                .child(div().text_size(px(14.)).text_color(p.tx).font_weight(FontWeight::SEMIBOLD).child(ui.txt_nw(title)))
                 .child(ui.txt(desc)),
         )
 }

@@ -93,7 +93,7 @@ impl AlienApp {
                 .text_color(if selected { p.tx } else { p.mu })
                 .when(!wide, |d| d.flex_1().min_w_0())
                 .child(pill)
-                .child(div().child(ui.txt(ui.t(key))))
+                .child(div().child(ui.txt_nw(ui.t(key))))
                 .on_click(cx.listener(move |this, _, _, cx| this.nav(view, cx)));
             nav = nav.child(item);
         }

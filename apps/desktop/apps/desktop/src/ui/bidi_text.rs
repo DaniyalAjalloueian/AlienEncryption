@@ -5,9 +5,7 @@ use gpui::{
     point, px, size, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId, Hsla, InspectorElementId,
     IntoElement, LayoutId, Pixels, Point, ShapedLine, SharedString, Style, TextRun, Window,
 };
-use std::cell::RefCell;
 use std::ops::Range;
-use std::rc::Rc;
 
 /// One drawn row: a (wrapped) piece of a logical line, already shaped and reordered.
 pub struct RLine {
@@ -31,7 +29,6 @@ pub struct RtlLayout {
     pub lh: Pixels,
     pub height: Pixels,
     pub width: Pixels,
-    pub pre: usize,
 }
 
 pub struct Style4 {
@@ -104,7 +101,7 @@ pub fn build(text: &str, st: &Style4, wrap: Option<Pixels>, align_w: Pixels, win
         let _ = pi;
     }
     let width = lines.iter().map(|l| l.shaped.width).fold(px(0.), |a, b| a.max(b));
-    RtlLayout { lines, lh: st.lh, height: y.max(st.lh), width, pre: pre.len() }
+    RtlLayout { lines, lh: st.lh, height: y.max(st.lh), width }
 }
 
 impl RtlLayout {
@@ -192,14 +189,24 @@ impl RtlLayout {
     }
 }
 
-/// Static RTL-aware text (labels, hints). Wraps to the available width and right-aligns RTL paragraphs.
+/// Static RTL-aware text (labels, hints). Wraps to the width it is finally given and right-aligns RTL paragraphs.
+///
+/// The layout engine measures an element several times (min-content, max-content, definite widths), so
+/// `request_layout` only reports sizes; the rows themselves are built in `paint` from the real width.
 pub struct BidiText {
     text: SharedString,
+    nowrap: bool,
+    style: Option<Style4>,
 }
 
 impl BidiText {
     pub fn new(text: impl Into<SharedString>) -> Self {
-        BidiText { text: text.into() }
+        BidiText { text: text.into(), nowrap: false, style: None }
+    }
+    /// Never wrap (buttons, tabs, pills, short labels).
+    pub fn nowrap(mut self) -> Self {
+        self.nowrap = true;
+        self
     }
 }
 
@@ -211,7 +218,7 @@ impl IntoElement for BidiText {
 }
 
 impl Element for BidiText {
-    type RequestLayoutState = Rc<RefCell<Option<RtlLayout>>>;
+    type RequestLayoutState = ();
     type PrepaintState = ();
 
     fn id(&self) -> Option<ElementId> {
@@ -221,20 +228,22 @@ impl Element for BidiText {
         None
     }
 
-    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, _: &mut App) -> (LayoutId, Self::RequestLayoutState) {
+    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, _: &mut App) -> (LayoutId, ()) {
         let ts = window.text_style();
         let rem = window.rem_size();
         let st = Style4 { font: ts.font(), size: ts.font_size.to_pixels(rem), lh: ts.line_height_in_pixels(rem), color: ts.color };
-        let text = self.text.clone();
-        let cell: Rc<RefCell<Option<RtlLayout>>> = Rc::new(RefCell::new(None));
-        let cell2 = cell.clone();
+        self.style = Some(Style4 { font: st.font.clone(), ..st });
+        let st = self.style.as_ref().map(|s| Style4 { font: s.font.clone(), size: s.size, lh: s.lh, color: s.color }).unwrap();
+        let (text, nowrap) = (self.text.clone(), self.nowrap);
         let id = window.request_measured_layout(Style::default(), move |known, avail, window, _| {
             let natural = build(&text, &st, None, px(100000.), window);
+            if nowrap {
+                return size(known.width.unwrap_or(natural.width), natural.height);
+            }
             let width = match (known.width, avail.width) {
                 (Some(w), _) => w,
                 (None, AvailableSpace::Definite(w)) => natural.width.min(w),
                 (None, AvailableSpace::MinContent) => {
-                    // widest single word
                     let mut m = px(0.);
                     for w in text.split_whitespace() {
                         m = m.max(build(w, &st, None, px(100000.), window).width);
@@ -243,22 +252,19 @@ impl Element for BidiText {
                 }
                 (None, AvailableSpace::MaxContent) => natural.width,
             };
-            let layout = if natural.width > width + px(1.5) { build(&text, &st, Some(width), width, window) } else { build(&text, &st, None, width, window) };
-            let h = layout.height;
-            if std::env::var_os("ALIEN_BIDI_DEBUG").is_some() {
-                eprintln!("bidi {:?} known={:?} avail={:?} natural={:?} width={:?} lines={} h={:?}", &*text, known.width, avail.width, natural.width, width, layout.lines.len(), h);
-            }
-            *cell2.borrow_mut() = Some(layout);
-            size(width, h)
+            let height = if natural.width > width + px(1.5) { build(&text, &st, Some(width), width, window).height } else { natural.height };
+            size(width, height)
         });
-        (id, cell)
+        (id, ())
     }
 
-    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut Self::RequestLayoutState, _: &mut Window, _: &mut App) {}
+    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), _: &mut Window, _: &mut App) {}
 
-    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, bounds: Bounds<Pixels>, cell: &mut Self::RequestLayoutState, _: &mut (), window: &mut Window, cx: &mut App) {
-        if let Some(layout) = cell.borrow().as_ref() {
-            layout.paint(bounds.origin, window, cx);
-        }
+    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, bounds: Bounds<Pixels>, _: &mut (), _: &mut (), window: &mut Window, cx: &mut App) {
+        let Some(st) = self.style.as_ref() else { return };
+        let w = bounds.size.width;
+        let natural = build(&self.text, st, None, px(100000.), window);
+        let layout = if !self.nowrap && natural.width > w + px(1.5) { build(&self.text, st, Some(w), w, window) } else { build(&self.text, st, None, w, window) };
+        layout.paint(bounds.origin, window, cx);
     }
 }

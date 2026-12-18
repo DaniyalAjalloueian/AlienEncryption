@@ -364,8 +364,8 @@ impl AlienApp {
             .text_size(px(14.))
             .font_weight(gpui::FontWeight::SEMIBOLD)
             .child(pill(ui, "🔑", if ok { PillKind::On } else { PillKind::Normal }))
-            .child(div().child(text))
-            .child(div().ml_auto().text_color(p.ac).text_size(px(13.)).child(ui.txt(ui.t("qkEdit"))))
+            .child(div().child(ui.txt(text)))
+            .child(ui.push_end(div()).text_color(p.ac).text_size(px(13.)).flex_none().child(ui.txt_nw(ui.t("qkEdit"))))
             .on_click(cx.listener(|this, _, window, cx| this.open_quick_key(window, cx)))
     }
 }
