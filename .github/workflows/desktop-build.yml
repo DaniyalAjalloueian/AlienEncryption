@@ -18,6 +18,7 @@ permissions:
 jobs:
   build:
     name: Build (${{ matrix.name }})
+
     strategy:
       fail-fast: false
       matrix:
@@ -25,9 +26,11 @@ jobs:
           - name: Windows
             os: windows-2022
             binary: alien-encryption.exe
+
           - name: macOS
-            os: macos-14
+            os: macos-latest
             binary: alien-encryption
+
           - name: Linux
             os: ubuntu-24.04
             binary: alien-encryption
@@ -79,10 +82,26 @@ jobs:
           name: AlienEncryption-${{ matrix.name }}
           path: apps/desktop/target/release/${{ matrix.binary }}
           if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish Desktop Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download All Build Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: apps/desktop/target/release/${{ matrix.binary }}
           generate_release_notes: true
+          files: dist/**/*
