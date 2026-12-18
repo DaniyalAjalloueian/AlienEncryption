@@ -4,12 +4,11 @@ description = "AlienEncryption: native desktop app (Rust + GPUI)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+build = "build.rs"
 
 [[bin]]
 name = "alien-encryption"
 path = "src/main.rs"
-
-build = "build.rs"
 
 # Used by `cargo bundle` (macOS .app / Linux). Add the files listed in assets/icon/README.md.
 [package.metadata.bundle]
