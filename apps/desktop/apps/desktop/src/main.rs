@@ -1,4 +1,5 @@
 //! AlienEncryption desktop: native Rust + GPUI front end for the shared `encryption-core` crate.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
 mod bidi;
