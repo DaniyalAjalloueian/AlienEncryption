@@ -3,14 +3,8 @@ name: Desktop Release
 
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*"
-    paths:
-      - "apps/desktop/**"
-      - ".github/workflows/desktop-build.yml"
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -26,14 +20,17 @@ jobs:
           - name: Windows
             os: windows-2022
             binary: alien-encryption.exe
+            asset: AlienEncryption-Windows.exe
 
           - name: macOS
             os: macos-latest
             binary: alien-encryption
+            asset: AlienEncryption-macOS
 
           - name: Linux
             os: ubuntu-24.04
             binary: alien-encryption
+            asset: AlienEncryption-Linux
 
     runs-on: ${{ matrix.os }}
 
@@ -43,7 +40,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Linux Dependencies
         if: runner.os == 'Linux'
@@ -76,32 +73,36 @@ jobs:
       - name: Build Release
         run: cargo build --locked --release -p alien-encryption-desktop
 
+      - name: Prepare Release File
+        shell: bash
+        run: |
+          cp "target/release/${{ matrix.binary }}" \
+             "$RUNNER_TEMP/${{ matrix.asset }}"
+
       - name: Upload Build Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: AlienEncryption-${{ matrix.name }}
-          path: apps/desktop/target/release/${{ matrix.binary }}
+          name: ${{ matrix.asset }}
+          path: ${{ runner.temp }}/${{ matrix.asset }}
           if-no-files-found: error
           retention-days: 30
 
   release:
     name: Publish Desktop Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
-
     runs-on: ubuntu-latest
 
     permissions:
       contents: write
 
     steps:
-      - name: Download All Build Artifacts
-        uses: actions/download-artifact@v4
+      - name: Download Build Artifacts
+        uses: actions/download-artifact@v8
         with:
           path: dist
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           files: dist/**/*
