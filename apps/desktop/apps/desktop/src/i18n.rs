@@ -44,6 +44,8 @@ fn table(l: Lang) -> &'static HashMap<&'static str, &'static str> {
 /// Strings that differ in the desktop app (the web texts talk about "your browser").
 fn desktop_override(l: Lang, key: &str) -> Option<&'static str> {
     Some(match (l, key) {
+        (Lang::En, "appTitle") => "Alien Encryption",
+        (Lang::Fa, "appTitle") => "رمزنگاری بیگانه",
         (Lang::En, "tagline") => "Everything is encrypted on your device. Your data never leaves it.",
         (Lang::En, "vaultHint") => "This password locks this vault on this device. If you forget it, what is inside cannot be recovered.",
         (Lang::En, "wipeConfirmBody") => "Keys, messages, files and key-exchange codes will be cleared from this window. Your saved vaults are not affected.",

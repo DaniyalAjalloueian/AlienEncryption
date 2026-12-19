@@ -1,5 +1,7 @@
 //! AlienEncryption desktop: native Rust + GPUI front end for the shared `encryption-core` crate.
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+// Windows: build a GUI-subsystem executable so no console window opens next to the app.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
 mod bidi;
@@ -66,7 +68,23 @@ static ALIEN_GLYPHS: &[u8] = include_bytes!("../assets/fonts/AlienGlyphs.ttf");
 static ARABIC_REGULAR: &[u8] = include_bytes!("../assets/fonts/AlienArabic-Regular.ttf");
 static ARABIC_BOLD: &[u8] = include_bytes!("../assets/fonts/AlienArabic-Bold.ttf");
 
+/// Without a console (Windows GUI subsystem) panics would vanish, so they are also appended to
+/// `<data dir>/AlienEncryption/crash.log`.
+fn install_panic_log() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        use std::io::Write;
+        let dir = storage::data_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("crash.log")) {
+            let _ = writeln!(f, "{info}\n");
+        }
+        default(info);
+    }));
+}
+
 fn main() {
+    install_panic_log();
     Application::new().run(|cx: &mut App| {
         if let Err(e) = cx.text_system().add_fonts(vec![
             std::borrow::Cow::Borrowed(ALIEN_GLYPHS),

@@ -79,6 +79,14 @@ button press feedback, glyph scramble on encrypt.
 * Texts that said "browser" were reworded for the desktop (`i18n.rs: desktop_override`).
 * The web's ZIP writer and the `zip` crate produce different but equally valid stored-ZIP bytes.
 
+## No console window
+
+On Windows the executable uses the GUI subsystem (`#![windows_subsystem = "windows"]`), so no console opens next to the
+app. Because that also hides panic messages, panics are appended to `%APPDATA%\AlienEncryption\crash.log`
+(`~/Library/Application Support/AlienEncryption/crash.log` on macOS, `~/.local/share/AlienEncryption/crash.log` on Linux).
+On macOS a bare binary opened from Finder gets a Terminal window; ship the `.app` made by `cargo bundle --release`
+instead. On Linux, launch from a `.desktop` entry with `Terminal=false`. Neither needs code changes.
+
 ## App icon
 
 `apps/desktop/assets/icon/` is intentionally empty. Put `icon.ico` there (16-256 px) and rebuild: `build.rs` embeds it
