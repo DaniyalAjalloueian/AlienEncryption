@@ -4,7 +4,7 @@
 
 AlienEncryption is a cross-platform encryption application designed to provide secure file encryption, decryption, and cryptographic operations through modern and intuitive interfaces.
 
-The project supports Web and Android, with a native desktop application currently under development.
+AlienEncryption is available on the web, on Android, and as a native desktop app for Windows, macOS, and Linux.
 
 ---
 
@@ -14,7 +14,7 @@ The project supports Web and Android, with a native desktop application currentl
 |---|---|---|
 | 🌐 Web | HTML, CSS, JavaScript | <span>Completed</span> |
 | 📱 Android | Kotlin | Completed |
-| 🖥️ Desktop | Rust + GPUI | In Development |
+| 🖥️ Desktop | Rust + GPUI | Available |
 
 ### 🌐 Web
 A browser-based version that provides encryption functionality without requiring installation.
@@ -23,9 +23,11 @@ A browser-based version that provides encryption functionality without requiring
 A fully native Android application developed using Kotlin.
 
 ### 🖥️ Desktop
-A native desktop application currently being developed with Rust and GPUI.
+A native desktop application built with Rust and GPUI.
 
-Target platforms:
+[Download AlienEncryption for desktop](https://github.com/DaniyalAjalloueian/AlienEncryption/releases/latest) and choose the file for your operating system under **Assets**.
+
+Available builds:
 - Windows 10/11
 - macOS
 - Linux
